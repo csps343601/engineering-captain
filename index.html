@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程小隊長：抗震高塔</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 給 11–12 歲學生的任務手冊，親切、清楚、一頁一件事
+   IDEA: 工程隊的任務板，6E 六個關卡像工地進度牌，一屏放得下一整關
+   PICTURE: 虛擬震動台，塔會晃、會倒
+   COLOUR and TYPE: 米白底、鈷藍主色、工地黃強調；Noto Sans TC
+   LAYOUT: 1280×720 固定舞台，依視窗等比縮放，不捲動 */
+:root{color-scheme:light;--bg:#FAF6EC;--card:#FFFDF8;--ink:#121a33;--soft:#5a6278;--blue:#2246d8;--pale:#e9edff;--yel:#ffcc1a;--line:#E4DCCB;--ok:#0b7a43;--bad:#c2361f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+h1,h2,h3{line-height:1.2;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:36px;border-radius:10px;border:2px solid var(--blue);background:var(--card);padding:0 14px;font-weight:700;cursor:pointer}
+button.main{background:var(--blue);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;display:flex;flex-direction:column;background:var(--bg)}
+.note{font-size:12.5px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+textarea,select,input[type=number],input[type=text],input:not([type]){background:#fff!important;color:var(--blue)!important;border-color:#c9d3f5!important;-webkit-text-fill-color:var(--blue)}
+textarea::placeholder,input::placeholder{color:#9aa3bd;-webkit-text-fill-color:#9aa3bd}
+textarea:focus,select:focus,input:focus{outline:3px solid var(--yel);outline-offset:0}
+</style>
+<style>
+#dexBtn{margin-left:12px;background:var(--yel);border-color:var(--yel);color:#121a33;min-height:32px}
+.ov{position:absolute;inset:0;background:rgba(18,26,51,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+.dex{background:var(--bg);border-radius:18px;width:1180px;height:640px;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.dex .top{display:flex;align-items:center;gap:12px}.dex h2{font-size:24px;font-weight:900;flex:1}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:12px;flex:1;min-height:0}
+.tc{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;min-height:0}
+.tc svg{flex:none;width:86px;height:100%}
+.tc h3{font-size:16px;margin:0}.tc .m{font-size:12.5px;color:var(--soft);margin:0 0 4px}
+.tc p{margin:0;font-size:13px;line-height:1.45}.tc .k{color:var(--blue);font-weight:700}
+.tc.lock{background:#efe9db;border-style:dashed}.tc.lock svg{opacity:.18}
+.pop{background:var(--bg);border-radius:18px;width:640px;padding:22px 26px;display:flex;flex-direction:column;gap:12px;animation:pop .4s ease both}
+.pop .tc{border:0;padding:0;background:none}.pop .tc svg{width:130px;height:230px}
+.pop .tc h3{font-size:22px}.pop .tc p{font-size:15px}
+.pop .hd{font-weight:900;color:var(--blue);font-size:18px}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<style>
+header{background:var(--blue);color:#fff;padding:12px 28px 0;flex:none}
+.hrow{display:flex;align-items:baseline;gap:18px}
+header h1{font-weight:900;font-size:26px}
+header p{margin:0;font-size:14px;opacity:.9}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.tab{flex:1;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.14);color:#fff;padding:6px 12px;min-height:48px;text-align:left;line-height:1.25}
+.tab b{display:block;font-size:15px}.tab small{font-size:12px;opacity:.85}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tab.done b::after{content:" ✓";color:var(--yel)}
+.tab[aria-selected=true].done b::after{color:var(--ok)}
+.tab:disabled{background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);opacity:1;cursor:not-allowed}
+</style>
+<header>
+  <div class="hrow"><h1>工程小隊長：抗震高塔挑戰</h1><p>依序闖過六個關卡，打敗「震度 3 級地震」！</p><span id="prog" style="margin-left:auto;font-weight:900;color:var(--yel);white-space:nowrap"></span><button id="dexBtn">高塔圖鑑</button></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</header>
+
+<style>
+main{flex:1;position:relative;padding:16px 28px 14px;overflow:hidden}
+.panel{display:none;height:100%;flex-direction:column;gap:12px}.panel.on{display:flex}
+.ph{display:flex;align-items:baseline;gap:16px}
+.ph h2{font-size:24px;font-weight:900;flex:none}
+.lead{color:var(--soft);margin:0;font-size:14.5px}
+.card{border:2px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--card)}
+.card h3{font-size:16px;margin-bottom:6px}
+.cols{display:grid;gap:14px;flex:1;min-height:0}
+.chip{display:inline-block;background:var(--pale);border-radius:999px;padding:1px 10px;margin:2px 4px 2px 0;font-size:13.5px}
+.foot{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex:none}
+.q{margin:6px 0}.q p{margin:0 0 2px;font-weight:700;font-size:14.5px}
+.q label{display:flex;gap:8px;align-items:center;min-height:30px;padding:2px 8px;border-radius:8px;cursor:pointer;font-size:14.5px}
+.q label:hover{background:var(--pale)}
+.q input{width:18px;height:18px;accent-color:var(--blue)}
+.fb{min-height:20px;font-weight:700;font-size:14px}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+textarea,.jr input,.jr select{width:100%;border:2px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;background:#fff;resize:none}
+</style>
+<main id="main">
+
+<style>
+.brief{display:flex;flex-direction:column;gap:10px}
+.boss{background:#1b2350;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.boss b{color:var(--yel)}
+.boss svg{flex:none;animation:quake 1.2s ease-in-out infinite}
+@keyframes quake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+.sortgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
+.bin{border:2px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.bin h4{margin:0;font-size:14px}
+.bin.goal h4{color:var(--ok)}.bin.lim h4{color:var(--bad)}
+.got{border-radius:10px;padding:5px 10px;font-weight:700;font-size:14px;animation:pop .3s ease both}
+.bin.goal .got{background:#e3f4ea}.bin.lim .got{background:#fbe6e2}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.pick{border:2px solid var(--blue);border-radius:12px;padding:8px 10px;background:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pick .t{font-weight:900;font-size:16px;flex:1 1 100%}
+.pick button{min-height:32px;font-size:13.5px;padding:0 10px}
+.pick.shake{animation:no .35s}
+@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.stars{font-size:26px;letter-spacing:4px;color:#d9d2c2}.stars .on{color:#f0b400}
+.ck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ck li::before{content:"○";display:inline-block;width:20px;color:var(--soft)}
+.ck li.ok{color:var(--ok);font-weight:700}.ck li.ok::before{content:"●";color:var(--ok)}
+.ideas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.idea{min-height:34px;border:2px solid var(--line);background:#fff;border-radius:10px;font-weight:700;font-size:13.5px;text-align:left;padding:0 10px;color:var(--ink)}
+.idea[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.idea[aria-pressed=true]::before{content:"✓ "}
+.accepted{background:var(--yel);border-radius:12px;padding:8px 12px;font-weight:900;text-align:center;animation:pop .4s ease both}
+</style>
+<section class="panel" id="p0" role="tabpanel">
+  <div class="ph"><h2>第 1 關・投入：接下任務！</h2><p class="lead">完成三個小任務，拿到 3 顆星，就能解鎖第 2 關。</p></div>
+  <div class="cols" style="grid-template-columns:1fr 1.25fr 1fr">
+    <div class="card brief">
+      <h3>任務簡報</h3>
+      <img src="brief.jpg" alt="工程小隊在工作室用震動台測試觀景高塔結構模型" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block">
+      <p style="margin:0;font-size:14px">市長來電：「新公園要蓋一座觀景高塔，但臺灣常有地震！工程小隊，請你們先做出模型，證明它震不倒。」</p>
+      <div class="boss" style="padding:8px 12px">
+        <svg viewBox="0 0 70 90" width="44" height="56" aria-hidden="true"><rect x="0" y="80" width="70" height="10" fill="#ffcc1a"/><g fill="none" stroke="#fff" stroke-width="3"><path d="M20 80 L25 10 L45 10 L50 80Z"/><path d="M21 57H49M23 33H47"/></g><path d="M5 40q4-5 8 0t8 0M49 40q4-5 8 0t8 0" fill="none" stroke="#ff7a63" stroke-width="2.5"/></svg>
+        <div><div style="font-size:12px;opacity:.8">最終挑戰</div><div style="font-size:16px;font-weight:900">震度 3 級地震</div><div style="font-size:13px">撐過 <b>30 秒</b> 就算打敗它！</div></div>
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <h3 style="margin:0">任務 1：這張卡是「通關條件」還是「裝備限制」？</h3>
+      <p class="note" style="margin:0">通關條件 = 一定要做到的目標；裝備限制 = 不能超過的規定。</p>
+      <div id="pickBox"></div>
+      <div class="sortgrid">
+        <div class="bin goal" id="binG"><h4>通關條件（要做到）</h4></div>
+        <div class="bin lim" id="binL"><h4>裝備限制（不能超過）</h4></div>
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column">
+      <h3>任務 2：暖身題</h3>
+      <div class="q" data-q="e1" data-a="b"><p>地震時建築物會搖晃，主要是因為？</p>
+        <label><input type="radio" name="e1" value="a">風太大</label>
+        <label><input type="radio" name="e1" value="b">地面的振動傳到建築物</label>
+        <label><input type="radio" name="e1" value="c">建築物太重</label>
+        <div class="fb" aria-live="polite"></div></div>
+      <h3 style="margin:4px 0 2px">任務 3：怎樣的塔比較不會倒？</h3>
+      <p class="note" style="margin:0 0 6px">點選你覺得有用的想法（可以選很多個），沒有標準答案！</p>
+      <div class="ideas" id="ideas"></div>
+      <input id="ideaOther" placeholder="其他想法（可不填）" style="margin-top:6px;width:100%;border:2px solid var(--line);border-radius:10px;padding:5px 10px;font-size:14px;background:#fff">
+      <div style="flex:1"></div>
+      <div id="acc" class="accepted" hidden>任務接受！第 2 關已解鎖</div>
+    </div>
+  </div>
+  <div class="foot"><ul class="ck" id="ck" style="flex-direction:row;gap:18px;margin-right:auto"><li id="ck1">任務 1 分類</li><li id="ck2">任務 2 暖身題</li><li id="ck3">任務 3 想法</li></ul><div class="stars" id="stars" style="font-size:24px"><span>★</span><span>★</span><span>★</span></div><span class="note" id="starN">0 / 3</span><span class="note" id="lockN">拿到 3 顆星後才能接受任務。</span><button class="main" id="accept" disabled>接受任務，前往第 2 關 →</button></div>
+</section>
+
+<style>
+.fig{position:relative;flex:1;min-height:0;border-radius:14px;background:linear-gradient(var(--pale),var(--card));border:2px solid var(--line);overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:12px;top:8px;font-weight:900;font-size:20px}
+.hud small{display:block;font-size:12.5px;font-weight:500;color:var(--soft)}
+.ctl label{display:block;font-weight:700;margin-top:6px;font-size:14.5px}
+.ctl output{float:right;font-weight:900;color:var(--blue)}
+.ctl input[type=range]{width:100%;height:26px;accent-color:var(--blue)}
+.tog{display:flex;align-items:center;gap:8px;min-height:32px;font-weight:700;font-size:14.5px}
+.tog input{width:20px;height:20px;accent-color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;height:28px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{position:absolute;right:10px;top:8px;display:flex;gap:4px;z-index:2}
+.seg button{min-height:30px;font-size:13px;padding:0 10px;border-radius:999px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.chart{position:absolute;inset:0;background:var(--card);padding:10px 14px 6px;display:flex;flex-direction:column}
+.chart h4{margin:0;font-size:15px}.chart .note{margin:0}
+.chart svg{flex:1;min-height:0;width:100%}
+.bwrap{flex:1;min-height:0;display:flex}
+.chart .yax{flex:none;width:54px}
+.bscroll{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#b9b1a0 transparent}
+.bscroll::-webkit-scrollbar{height:10px}.bscroll::-webkit-scrollbar-thumb{background:#b9b1a0;border-radius:5px}
+.chart .bscroll svg{display:block;flex:none;width:auto;max-width:none}
+.tscroll{max-height:148px;overflow-y:auto}
+.tscroll thead th{position:sticky;top:0;background:var(--card);z-index:1}
+.fair{margin-top:10px;border-radius:10px;padding:8px 10px;font-size:13.5px;background:var(--pale);min-height:58px}
+.fair b{color:var(--blue)}
+.fair button{min-height:28px;font-size:13px;margin-top:4px}
+.ctl .lockd{opacity:.4}
+</style>
+<section class="panel" id="p1" role="tabpanel">
+  <div class="ph"><h2>第 2 關・探索：虛擬震動台</h2><p class="lead">先搖一次起始設計，之後每次<b>只能改一個地方</b>（公平測試）。完成 3 次測試就能過關。</p></div>
+  <div class="cols" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)">
+    <div style="display:flex;flex-direction:column;gap:10px;min-height:0">
+      <div class="fig" id="fig"><canvas id="cv" aria-label="震動台模擬畫面"></canvas><div class="hud" id="hud" aria-live="polite">準備好了</div>
+        <div class="seg" role="tablist" aria-label="切換畫面"><button data-v="sim" aria-pressed="true">震動台</button><button data-v="bar" aria-pressed="false">長條圖</button><button data-v="line" aria-pressed="false">折線圖</button></div>
+        <div class="chart" id="chart" hidden></div></div>
+      <div class="card" style="flex:none;padding:8px 12px">
+        <div class="tscroll" id="tscroll"><table><thead><tr><th>#</th><th>這次改了</th><th class="n">底寬</th><th class="n">塔高</th><th class="n">樓層</th><th class="n">高寬比</th><th>斜撐</th><th>砝碼</th><th class="n">震度</th><th class="n">秒數</th><th>結果</th></tr></thead><tbody id="log"></tbody></table></div>
+        <p id="logHint" class="note" style="margin:4px 0 0"></p>
+      </div>
+    </div>
+    <div class="card ctl" style="display:flex;flex-direction:column">
+      <label for="base">底座寬度 <output id="baseO">15 公分</output></label>
+      <input type="range" id="base" min="8" max="25" step="1" value="15">
+      <label for="fl">樓層數（每層 8 公分）<output id="flO">5 層</output></label>
+      <input type="range" id="fl" min="2" max="8" step="1" value="5">
+      <label for="mag">震度 <span class="note" id="magNote">（任務標準，固定 3 級）</span><output id="magO">3 級</output></label>
+      <input type="range" id="mag" min="1" max="5" step="1" value="3">
+      <div class="tog"><input type="checkbox" id="brace"><label for="brace" style="margin:0">加上斜撐（三角形）</label></div>
+      <div class="tog"><input type="checkbox" id="top"><label for="top" style="margin:0">頂端放砝碼</label></div>
+      <div class="tog" id="dampRow" hidden><input type="checkbox" id="damp"><label for="damp" style="margin:0">加裝阻尼器</label></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="main" id="go" style="flex:1">開始搖晃</button><button id="clr">清除紀錄</button></div>
+      <div class="fair" id="fair"></div><p class="note" style="margin:8px 0 0">教學用簡化模型，數字只用來比較設計。</p>
+      <div style="flex:1"></div>
+      <div class="foot"><button class="main" data-go="2" id="go2" disabled>完成，前往第 3 關 →</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.steps{display:flex;gap:8px;flex:none}
+.stp{flex:1;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px;text-align:left;min-height:44px;font-size:14px;line-height:1.3}
+.stp small{display:block;font-size:12px;color:var(--soft);font-weight:500}
+.stp[aria-current=true]{border-color:var(--blue);background:var(--pale)}
+.stp.ok{border-color:var(--ok)}.stp.ok small{color:var(--ok);font-weight:700}
+.stp:disabled{opacity:.45;cursor:not-allowed}
+.vbox{background:#121a33;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:0}
+.vbox video{width:100%;height:100%;object-fit:contain;display:block}
+.qlock{color:var(--soft);font-size:14px;background:var(--pale);border-radius:10px;padding:10px 12px}
+.recap{background:#fff7d6;border-radius:10px;padding:8px 12px;font-size:14px;margin-top:8px}
+</style>
+<section class="panel" id="p2" role="tabpanel">
+  <div class="ph"><h2>第 3 關・解釋：為什麼塔不會倒？</h2><p class="lead">看完一支微課程影片，回答一題；答對就解鎖下一支。三題都答對就過關。</p></div>
+  <div class="steps" id="steps"></div>
+  <div class="cols" style="grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)">
+    <div class="vbox"><video id="vid" controls playsinline preload="metadata"></video></div>
+    <div class="card" style="display:flex;flex-direction:column">
+      <div style="display:none;align-items:center;gap:8px;margin-bottom:8px"><button id="narr" aria-pressed="true" style="min-height:32px;font-size:13px">語音旁白：開</button><span class="note" id="narrN"></span></div>
+      <h3 id="qTitle"></h3>
+      <div id="qLock" class="qlock">先把影片看完，問題就會出現。影片中出現「暫停想一想」時，可以先暫停思考。</div>
+      <div class="q qbox" id="qBox" hidden></div>
+      <div id="recap" class="recap" hidden></div>
+      <div style="flex:1"></div>
+      <div class="foot"><button id="vNext" hidden>下一支影片 →</button><button class="main" data-go="3" id="go3" disabled>完成，前往第 4 關 →</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.jr label{font-weight:700;display:block;margin-top:6px;font-size:14px}
+.jr h3{margin:0 0 6px;font-size:16px}.jr .sub{font-size:13px;color:var(--soft);margin:6px 0 4px}
+.pl{border:2px solid var(--line);border-radius:12px;padding:5px 10px;margin-bottom:6px;background:#fff}
+.pl.on{border-color:var(--blue)}
+.pl h4{margin:0 0 2px;font-size:14.5px}
+.row{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:13px}.row>span{width:42px;font-weight:700;flex:none}
+.sg{display:flex;gap:4px;flex-wrap:wrap}.sg button{min-height:26px;padding:0 9px;font-size:13px;border-width:2px;border-color:var(--line);color:var(--ink)}
+.sg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#pickB button{min-height:34px;flex:1;font-size:14px}
+.calc{font-size:12.5px;color:var(--soft);margin-top:2px}.calc b{color:var(--ink)}.calc .ok{color:var(--ok);font-weight:700}.calc .no{color:var(--bad);font-weight:700}
+#whys .idea{min-height:30px;font-size:12.5px}
+.sk{flex:1;min-height:80px;border:2px dashed var(--line);border-radius:12px;overflow:hidden;background:#fff;position:relative}
+#p3 .card{min-height:0;overflow:hidden}
+.sk canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;aspect-ratio:640/400;touch-action:none;cursor:crosshair;display:block}
+.sktools{display:flex;gap:6px;margin-top:6px;align-items:center}.sktools button,.sktools .up{min-height:30px;font-size:13px;padding:0 10px}
+.sktools button[aria-pressed=true]{background:var(--pale)}
+.up{display:inline-flex;align-items:center;border:2px solid var(--blue);border-radius:10px;font-weight:700;cursor:pointer;background:var(--card);margin:0!important}
+.tt select,.tt input{padding:2px 6px;font-size:13px;min-height:30px}
+.rulep{position:absolute;left:12px;right:12px;top:44px;z-index:5;background:#fff;border:2px solid var(--blue);border-radius:12px;padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.tt{width:100%}.tt td{padding:3px 4px}.tt select{width:100%}.tt .del{min-height:26px;padding:0 7px;border-color:var(--line);color:var(--soft)}
+</style>
+<section class="panel jr" id="p3" role="tabpanel">
+  <div class="ph"><h2>第 4 關・工程：設計日誌</h2><p class="lead">點選組出兩個方案、算好預算、選一個畫草圖，再記錄竹籤塔的實際測試。完成 4 項任務就能過關。</p></div>
+  <div class="cols" style="grid-template-columns:1.05fr 0.95fr 1.2fr">
+    <div class="card" style="display:flex;flex-direction:column;position:relative"><h3 style="display:flex;align-items:center">① 想出兩個方案<button id="ruleB" aria-expanded="false" style="margin-left:auto;min-height:26px;font-size:12.5px;padding:0 8px">計價規則 ⓘ</button></h3><div id="ruleP" class="rulep" hidden><p class="note" style="margin:0;line-height:1.5;font-size:13px;color:var(--ink)"><b>計價</b>：竹籤 $2／根（每層 4 根，斜撐每層 +1，底座 10–15 公分 +2、20–25 公分 +4）・膠帶 $3（每層 1 段）・配重黏土 4 塊 $20。<b>限制：竹籤 ≤ 30 根、總價 ≤ NT$100</b></p></div><div id="plans"></div><div style="flex:1"></div></div>
+    <div class="card" style="display:flex;flex-direction:column">
+      <h3>② 選定方案</h3>
+      <div class="sg" id="pickB" role="group" aria-label="選擇方案"><button data-p="A" aria-pressed="false">選方案 A</button><button data-p="B" aria-pressed="false">選方案 B</button></div>
+      <p id="pickW" class="fb" style="margin:4px 0 0;font-size:13px"></p><p class="sub">為什麼選它？（可複選）</p><div class="ideas" id="whys"></div>
+      <h3 style="margin-top:10px">③ 畫草圖或上傳照片</h3>
+      <div class="sk"><canvas id="sk" width="640" height="400" aria-label="草圖畫布"></canvas></div>
+      <div class="sktools"><button id="skPen" aria-pressed="true">✏️ 畫筆</button><button id="skEr" aria-pressed="false">橡皮擦</button><button id="skClr">清除</button><label class="up" for="skUp">📷 上傳照片</label><input type="file" id="skUp" accept="image/*" capture="environment" hidden></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column"><h3>④ 竹籤塔測試紀錄（至少 3 次，最多 6 次）</h3>
+      <p class="sub" style="margin-top:0">用碼錶計時。每次<b>只改一個地方</b>，才知道是哪個改變有效。</p>
+      <table class="tt"><thead><tr><th>次</th><th>這次改了什麼</th><th class="n">撐幾秒</th><th>結果</th><th></th></tr></thead><tbody id="tests"></tbody></table>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button id="addT">＋ 新增一次測試</button><button id="copy">複製日誌</button><span id="copyS" class="fb" aria-live="polite"></span></div>
+    </div>
+  </div>
+  <div class="foot"><ul class="ck" id="ck4" style="flex-direction:row;gap:16px;margin-right:auto"><li>兩個方案</li><li>選定達標方案＋理由</li><li>草圖</li><li>測試 3 次</li></ul><div class="stars" id="stars4" style="font-size:22px"><span>★</span><span>★</span><span>★</span><span>★</span></div><button class="main" data-go="4" id="go4" disabled>完成，前往第 5 關 →</button></div>
+</section>
+
+<section class="panel" id="p4" role="tabpanel">
+  <div class="ph"><h2>第 5 關・豐富：真實大樓怎麼抗震？</h2></div>
+  <div class="cols" style="grid-template-columns:1.1fr 1fr">
+    <div class="card" style="display:flex;flex-direction:column;min-height:0">
+      <figure class="dmp"><img src="damper.jpg" alt="台北 101 大樓內用鋼索吊著的巨大金色阻尼器鋼球，四周圍著參觀的民眾"><figcaption>台北 101 的阻尼器（示意圖）</figcaption></figure>
+      <h3 style="margin-top:8px">台北 101 的阻尼器</h3><p style="margin:0;font-size:14.5px">大樓裡用鋼索吊著一顆重約 660 公噸的大鋼球。大樓往一邊晃時，鋼球會往反方向擺，幫忙把晃動減小。</p>
+      <p style="margin:8px 0;font-size:14.5px"><b>延伸挑戰：</b>照右邊的例題，到震動台試試看：加了阻尼器，塔會不會比較穩？</p>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;min-height:0">
+      <h3>例題：阻尼器有沒有用？</h3>
+      <ol class="ex">
+        <li>在震動台把塔設定成 <b>底寬 15 公分、5 層</b>，不加斜撐、不放砝碼。<span class="note">（記得一次只改一個地方）</span></li>
+        <li>把震度調到 <b>5 級</b>，按「開始搖晃」。</li>
+        <li>其他都不變，<b>只勾「加裝阻尼器」</b>，再搖一次。</li>
+        <li>回到這裡，記錄並比較兩次撐住的秒數。</li>
+      </ol>
+      <button class="main big" id="toSim">🔓 開啟阻尼器，前往震動台做實驗 →</button>
+      <div class="exr"><label>沒有阻尼器：撐 <input type="number" min="0" max="30" inputmode="numeric" data-k="ex0" aria-label="沒有阻尼器撐幾秒"> 秒</label><label>加了阻尼器：撐 <input type="number" min="0" max="30" inputmode="numeric" data-k="ex1" aria-label="加了阻尼器撐幾秒"> 秒</label></div>
+      <p class="note" style="margin:4px 0 0">做完實驗，把你測到的秒數填進來。兩次結果一樣嗎？為什麼？</p>
+      <h3 style="margin-top:12px">想一想</h3>
+      <label for="enr" style="font-weight:700;font-size:14px">我們的竹籤塔可以怎樣加入「減少晃動」的設計？</label>
+      <textarea id="enr" data-k="enr" style="margin-top:6px;flex:1;min-height:60px" placeholder="例如：在中間掛一個裝了黏土的小紙杯……"></textarea></div>
+  </div>
+  <div class="foot"><button class="main" data-go="5">完成，前往第 6 關 →</button></div>
+</section>
+
+<style>
+.rub{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,48px);gap:6px 4px;align-items:center;font-size:15px}
+.rub .h{font-size:12.5px;color:var(--soft);text-align:center}
+.rub input{width:20px;height:20px;justify-self:center;accent-color:var(--blue)}
+.dmp{margin:0;flex:1;min-height:0;position:relative;border-radius:12px;overflow:hidden;background:#111}.dmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}.dmp figcaption{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:2px 8px;border-radius:8px}
+.ex{margin:2px 0 6px;padding-left:22px;font-size:14px;line-height:1.5}.ex li{margin:2px 0}
+.exr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.exr label{background:var(--pale);border-radius:10px;padding:6px 10px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}.exr input{width:64px;border:2px solid var(--line);border-radius:8px;padding:2px 6px;font-size:15px;text-align:right}
+#toSim.big{width:100%;min-height:46px;font-size:16px;background:var(--yel);border-color:#e0b000;color:#121a33;box-shadow:0 3px 0 #c99a00}#toSim.big:hover{filter:brightness(1.05)}
+.ev h3{margin:0 0 6px;font-size:16px}
+.bw{background:#1b2350;color:#fff;border-radius:12px;padding:10px 12px;display:block}.bw b{color:var(--yel)}.bwt{display:flex;gap:10px;align-items:center}.bwi{font-size:30px}.bwt small{display:block;font-size:12.5px;color:#c9d0f0}
+.bwhp{position:relative;height:22px;background:#3a4380;border-radius:999px;margin:8px 0;overflow:hidden}#hpBar{height:100%;width:0;background:linear-gradient(90deg,#ffcc1a,#ff9b1a);transition:width .1s linear}#hpT{position:absolute;inset:0;text-align:center;font-size:12.5px;font-weight:700;line-height:22px}
+#bossGo{width:100%;background:var(--yel);color:#121a33;border-color:var(--yel)}.bw .fb{color:#fff}
+.rc{display:flex;gap:10px}.rcimg{align-self:flex-start;width:42%;aspect-ratio:640/400;border:2px solid var(--line);border-radius:10px;background:#fff center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--soft);flex:none}
+#rcList{margin:0;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-content:start}#rcList dt{color:var(--soft)}#rcList dd{margin:0;font-weight:700}
+.rb{border-bottom:1px solid var(--line);padding:5px 0}.rb:last-child{border:0}.rb .t{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14.5px}
+.rs button{min-height:28px;border:0;background:none;padding:0 2px;font-size:22px;color:#d9d2c2;line-height:1}.rs button.on{color:#f0b400}
+.rb p{margin:2px 0 0;font-size:12.5px;color:var(--soft);min-height:17px}
+.row2{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;margin-bottom:4px}
+.pr{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:13.5px}.pr span{flex:none;width:104px;font-weight:700}.pr input{flex:1;border:2px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13.5px;min-width:0}
+#gains .idea{min-height:30px;font-size:12.5px}
+.ck li.bonus{color:var(--soft)}.ck li.bonus.ok{color:#b07a00}
+.badge{background:var(--yel);color:#121a33;border-radius:12px;padding:8px 14px;font-weight:900;font-size:16px}
+</style>
+<section class="panel ev" id="p5" role="tabpanel">
+  <div class="ph"><h2>第 6 關・評量：成果發表會</h2><p class="lead">派出你們的塔挑戰魔王，再完成自評、互評和反思，就能拿到結業徽章！</p></div>
+  <div class="cols" style="grid-template-columns:1.05fr 0.95fr 1fr">
+    <div class="card" style="display:flex;flex-direction:column;min-height:0">
+      <div class="bw"><div class="bwt"><span class="bwi">👾</span><div><b>魔王戰：震度 3 級地震</b><small>頂端放 50 公克砝碼，撐滿 30 秒就獲勝！</small></div></div>
+        <div class="bwhp"><div id="hpBar"></div><span id="hpT">0 / 30 秒</span></div>
+        <button class="main" id="bossGo">派出我們的塔迎戰！</button><p id="bossR" class="fb" style="margin:6px 0 0"></p></div>
+      <h3 style="margin-top:10px">我們的成果卡</h3>
+      <div class="rc"><div class="rcimg" id="rcImg">還沒有草圖</div><dl id="rcList"></dl></div>
+      <div style="flex:1"></div><button id="rcCopy">複製成果卡</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;min-height:0"><h3>自我評量 <span class="note">點星星，看看每一級的表現</span></h3><div id="rub2"></div></div>
+    <div class="card" style="display:flex;flex-direction:column;min-height:0"><h3>給別組的回饋</h3>
+      <div class="row2"><label for="pg">留言給</label><select id="pg" data-k="pg" style="width:auto"><option value="">選組別</option><option>第 1 組</option><option>第 2 組</option><option>第 3 組</option><option>第 4 組</option><option>第 5 組</option><option>第 6 組</option><option>第 7 組</option><option>第 8 組</option></select></div>
+      <div class="pr"><span>我欣賞你們的</span><input data-k="pr1" placeholder="例如：底座很寬"></div>
+      <div class="pr"><span>我建議你們試試</span><input data-k="pr2" placeholder="例如：加斜撐，因為紀錄顯示…"></div>
+      <div class="pr"><span>我想問你們</span><input data-k="pr3" placeholder="例如：為什麼選 6 層？"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button id="prCopy">複製留言，貼到 Padlet</button><span id="prS" class="fb"></span></div>
+      <h3 style="margin-top:12px">我的反思：最大的收穫是？</h3>
+      <div class="ideas" id="gains"></div>
+      <textarea id="ref" data-k="ref" style="margin-top:6px;flex:1;min-height:48px" placeholder="還想補充什麼？（選填）"></textarea>
+    </div>
+  </div>
+  <div class="foot"><ul class="ck" id="ck6" style="flex-direction:row;gap:16px;margin-right:auto"><li>自評 5 項</li><li>互評留言</li><li>反思收穫</li><li class="bonus">挑戰魔王（加分）</li></ul><div class="stars" id="stars6" style="font-size:22px"><span>★</span><span>★</span><span>★</span></div><button class="main" id="fin" disabled>完成全部關卡</button></div>
+</section>
+</main>
+<div class="ov" id="dexOv" hidden><div class="dex" role="dialog" aria-label="高塔圖鑑"><div class="top"><h2>世界高塔圖鑑</h2><span class="note" id="dexN"></span><button class="main" id="dexX">關閉</button></div><div class="dgrid" id="dgrid"></div><p class="note" style="margin:0">每通過一關，就解鎖一座高塔。高度為含天線或塔尖的總高度。</p></div></div>
+<div class="ov" id="popOv" hidden><div class="pop" role="dialog" aria-label="解鎖新高塔"><div class="hd" id="popHd"></div><div id="popCard"></div><div style="display:flex;justify-content:flex-end"><button class="main" id="popX">收進圖鑑，繼續闖關</button></div></div></div>
+</div>
+
+<script>
+{
+const stage=document.getElementById('stage');
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(-50%,-50%) scale(${s})`;stage.dataset.s=s}
+fit();addEventListener('resize',()=>{fit();draw()});
+const S=(()=>{try{const k='eng-captain';const d=JSON.parse(localStorage.getItem(k)||'{}');return{d,save(){try{localStorage.setItem(k,JSON.stringify(this.d))}catch(e){}}}}catch(e){return{d:{},save(){}}}})();
+const D=S.d;D.done=D.done||[];D.logs=D.logs||[];D.tests=D.tests||[{c:'原始設計',s:'',r:''}];
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names=[['投入','Engage'],['探索','Explore'],['解釋','Explain'],['工程','Engineer'],['豐富','Enrich'],['評量','Evaluate']];
+const tabs=$('#tabs');
+const open=i=>i===0||D.done.includes(i-1);
+function drawTabs(cur){tabs.innerHTML=names.map((n,i)=>`<button class="tab${D.done.includes(i)?' done':''}" role="tab" aria-selected="${i===cur}" data-i="${i}"${open(i)?'':' disabled'}><b>${i+1}. ${n[0]}</b><small>${open(i)?n[1]:'未解鎖'}</small></button>`).join('');$('#prog').textContent=`已通關 ${D.done.length} / 6`}
+function show(i){if(!open(i))i=0;if(i===5&&typeof renderRC==='function')renderRC();const vv=document.getElementById('vid');if(vv&&i!==2){vv.pause();if(window.speechSynthesis)speechSynthesis.cancel()}document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('on',j===i));D.cur=i;S.save();drawTabs(i);if(i===1)requestAnimationFrame(()=>{draw();const ts=$('#tscroll');ts.scrollTop=ts.scrollHeight;renderChart()})}
+tabs.addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(+b.dataset.i)});
+tabs.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){let n=D.cur;do{n=(n+(e.key==='ArrowRight'?1:5))%6}while(!open(n));show(n);tabs.children[n].focus()}});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const n=+b.dataset.go;complete(n-1);show(n)}));
+$('#fin').addEventListener('click',()=>{const first=!D.done.includes(5);complete(5);drawTabs(5);if(first)$('#popHd').textContent='🎖️ 恭喜結業，你是正式的工程小隊長！記得完成後測與問卷。'});
+
+document.querySelectorAll('.q:not(.qbox)').forEach(q=>q.addEventListener('change',e=>{const fb=q.querySelector('.fb'),ok=e.target.value===q.dataset.a;fb.className='fb '+(ok?'ok':'no');fb.textContent=ok?'答對了！':'再想想看。'+(q.dataset.h||'');D['q_'+q.dataset.q]=ok;S.save();if(q.dataset.q==='e1')lv1()}));
+const IDEAS=['底座做寬一點','加斜撐變三角形','重的東西放下面','越往上越細','接點用膠帶黏牢','把塔蓋矮一點','柱子多用幾根竹籤','掛一個會擺動的重物'];
+D.ideas=D.ideas||[];
+function renderIdeas(){$('#ideas').innerHTML=IDEAS.map((t,i)=>`<button class="idea" data-i="${i}" aria-pressed="${D.ideas.includes(i)}">${t}</button>`).join('')}
+$('#ideas').addEventListener('click',e=>{const b=e.target.closest('.idea');if(!b)return;const i=+b.dataset.i;D.ideas=D.ideas.includes(i)?D.ideas.filter(x=>x!==i):[...D.ideas,i];S.save();renderIdeas();lv1()});
+const io=$('#ideaOther');io.value=D.idea||'';io.addEventListener('input',()=>{D.idea=io.value;S.save();lv1()});
+
+/* ---- 世界高塔圖鑑 ---- */
+const SV={
+cn:`<svg viewBox="0 0 90 240"><path d="M45 6V60" stroke="#2246d8" stroke-width="3"/><path d="M41 60h8l3 170h-14z" fill="#2246d8"/><ellipse cx="45" cy="95" rx="17" ry="9" fill="#ffcc1a" stroke="#2246d8" stroke-width="3"/><ellipse cx="45" cy="70" rx="7" ry="4" fill="#2246d8"/><path d="M30 230 L41 150 M60 230 L49 150" stroke="#2246d8" stroke-width="4"/><rect x="5" y="230" width="80" height="6" fill="#E4DCCB"/></svg>`,
+burj:`<svg viewBox="0 0 90 240"><path d="M45 4V40" stroke="#2246d8" stroke-width="2.5"/><path d="M42 40h6v30h4v35h5v40h6v45h6v36H21v-36h6v-45h6v-40h5v-35h4z" fill="#2246d8"/><rect x="5" y="230" width="80" height="6" fill="#E4DCCB"/></svg>`,
+eiffel:`<svg viewBox="0 0 90 240"><g fill="none" stroke="#2246d8" stroke-width="3"><path d="M45 6V22M41 22h8M42 22 C40 90 30 160 8 230M48 22 C50 90 60 160 82 230M36 120h18M26 168h38"/><path d="M22 230 Q45 185 68 230"/><path d="M40 60l8 20l-8 20l8 20M44 120l-12 24l20 24M36 168l-14 30l46 0l-14-30"/></g><rect x="2" y="230" width="86" height="6" fill="#E4DCCB"/></svg>`,
+sky:`<svg viewBox="0 0 90 240"><path d="M45 4V40" stroke="#2246d8" stroke-width="2.5"/><path d="M42 40h6l8 190H34z" fill="#2246d8"/><rect x="36" y="70" width="18" height="10" rx="3" fill="#ffcc1a"/><rect x="34" y="110" width="22" height="13" rx="3" fill="#ffcc1a"/><path d="M45 80V230" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><rect x="5" y="230" width="80" height="6" fill="#E4DCCB"/></svg>`,
+t101:`<svg viewBox="0 0 90 240"><path d="M45 4V40" stroke="#2246d8" stroke-width="2.5"/><g fill="#2246d8">${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${34-0} ${48+i*20}h22l4 18h-30z"/>`).join('')}<rect x="28" y="208" width="34" height="22"/></g><circle cx="45" cy="62" r="5" fill="#ffcc1a"/><rect x="5" y="230" width="80" height="6" fill="#E4DCCB"/></svg>`,
+ours:`<svg viewBox="0 0 90 240"><g fill="none" stroke="#2246d8" stroke-width="3"><path d="M22 225 L30 70 L60 70 L68 225Z"/><path d="M24 186H66M26 148H64M28 109H62M22 225L66 186M24 186L64 148M26 148L62 109M28 109L60 70"/></g><rect x="35" y="56" width="20" height="14" fill="#3a3f52"/><rect x="5" y="225" width="80" height="11" fill="#ffcc1a"/></svg>`};
+const TW=[
+['cn','CN 塔','加拿大・多倫多｜553 公尺｜1976 年','混凝土的六角形塔身，底部由三片「翼」撐成 Y 字形，像三腳架一樣從三個方向撐住。','三方支撐、底部寬'],
+['burj','哈里發塔','阿聯・杜拜｜828 公尺｜2010 年','Y 字形平面，三翼互相支撐；越往上越窄，每一段形狀都不同，讓風「搞混」，減少搖晃。','越往上越細、重心低'],
+['eiffel','艾菲爾鐵塔','法國・巴黎｜330 公尺（含天線）｜1889 年','用鍛鐵組成格子結構，到處都是三角形；正方形底座每邊 125 公尺，四隻腳大大張開。','三角形格子、寬底座'],
+['sky','東京晴空塔','日本・東京｜634 公尺｜2012 年','中心有一根鋼筋混凝土「心柱」，模仿古代五重塔，地震或颱風時幫忙減少搖晃。土地細長，底座做成正三角形。','心柱減震、三角形底座'],
+['t101','台北 101','臺灣・臺北｜508 公尺｜2004 年','大樓上方掛著 660 公噸的金色「風阻尼器」，大樓往一邊晃時它往反方向擺，把晃動減小。','阻尼器減震'],
+['ours','我們的抗震塔','你的工程小隊｜作品','',''],
+];
+function best(){const L=D.logs||[];if(!L.length)return null;return L.reduce((a,b)=>(b.s>a.s||(b.s===a.s&&+b.r>+a.r))?b:a)}
+function card(i){const t=TW[i];let body=t[3],key=t[4],meta=t[2];if(t[0]==='ours'){const b=best();meta='你的工程小隊｜竹籤模型';body=b?`探索紀錄中最好的設計：高 ${b.h} 公分、底寬 ${b.b} 公分、高寬比 ${b.r}，${b.br?'有':'沒有'}斜撐，在震度 ${b.m} 級撐住 ${b.s} 秒。`:'到震動台試一試，最好的紀錄會出現在這裡。';key='我們的設計祕密由你決定！'}
+ return `<div class="tc"><div style="flex:none">${SV[t[0]]}</div><div><h3>${t[1]}</h3><p class="m">${meta}</p><p>${body}</p><p class="k" style="margin-top:4px">抗震祕密：${key}</p></div></div>`}
+function renderDex(){const g=$('#dgrid');g.innerHTML=TW.map((t,i)=>D.done.includes(i)?card(i):`<div class="tc lock">${SV[t[0]]}<div><h3>？？？</h3><p class="m">通過第 ${i+1} 關解鎖</p></div></div>`).join('');$('#dexN').textContent=`已收集 ${D.done.length} / 6`}
+$('#dexBtn').addEventListener('click',()=>{renderDex();$('#dexOv').hidden=false});
+$('#dexX').addEventListener('click',()=>{$('#dexOv').hidden=true});
+$('#dexOv').addEventListener('click',e=>{if(e.target.id==='dexOv')$('#dexOv').hidden=true});
+$('#popX').addEventListener('click',()=>{$('#popOv').hidden=true});
+function complete(i){if(D.done.includes(i))return;D.done.push(i);S.save();$('#popHd').textContent=`通過第 ${i+1} 關！解鎖新高塔`;$('#popCard').innerHTML=card(i);$('#popOv').hidden=false}
+
+/* ---- 第 3 關：影片＋問題 ---- */
+const LES=[
+{src:'v1.mp4',voiced:true,t:'影片 1：重心越低越穩',q:'為了讓塔更穩，砝碼最好放在？',o:['靠近底部','塔的最頂端','放哪裡都一樣'],a:0,h:'想想影片裡兩座塔：砝碼在哪裡的塔撐住了？',r:'重的東西放下面，重心變低，搖晃時重心的直線比較不會跑出底座。'},
+{src:'v2.mp4',voiced:true,t:'影片 2：三角形不會變形',q:'正方形框架加一根斜撐，主要作用是？',o:['讓塔變高','讓塔變輕','分成三角形，減少變形'],a:2,h:'三邊長度固定，三角形的形狀會怎樣？',r:'斜撐把方框分成兩個三角形，形狀被鎖住，就推不歪了。'},
+{src:'v3.mp4',voiced:true,t:'影片 3：高寬比',q:'塔高 45 公分、底寬 15 公分，高寬比是多少？',o:['1/3','3','30'],a:1,h:'高寬比 ＝ 高度 ÷ 底寬，45 ÷ 15 ＝ ？',r:'45 ÷ 15 ＝ 3。高寬比越小越矮胖，通常越穩。'}];
+D.les=D.les||{seen:[],ok:[]};let li=0;
+const lesOpen=i=>i===0||D.les.ok.includes(i-1);
+function renderSteps(){$('#steps').innerHTML=LES.map((l,i)=>`<button class="stp${D.les.ok.includes(i)?' ok':''}" data-i="${i}" aria-current="${i===li}"${lesOpen(i)?'':' disabled'}>${l.t}<small>${D.les.ok.includes(i)?'已答對':lesOpen(i)?(D.les.seen.includes(i)?'已看完，去作答':'觀看中'):'未解鎖'}</small></button>`).join('');$('#go3').disabled=D.les.ok.length<3}
+function loadLes(i){li=i;if(window.speechSynthesis)speechSynthesis.cancel();lastCue=-1;const l=LES[i],v=$('#vid');$('#narr').parentElement.style.visibility=l.voiced?'hidden':'visible';if(!v.src.endsWith(l.src)){v.src=l.src}$('#qTitle').textContent='問題 '+(i+1)+'：'+l.q;
+ const seen=D.les.seen.includes(i),ok=D.les.ok.includes(i);$('#qLock').hidden=seen;$('#qBox').hidden=!seen;
+ $('#qBox').innerHTML=l.o.map((o,k)=>`<label><input type="radio" name="lq" value="${k}"${ok&&k===l.a?' checked':''}>${o}</label>`).join('')+'<div class="fb" id="lfb" aria-live="polite"></div>';
+ $('#recap').hidden=!ok;$('#recap').textContent='重點：'+l.r;$('#vNext').hidden=!(ok&&i<2);if(ok){$('#lfb').className='fb ok';$('#lfb').textContent='答對了！'}renderSteps()}
+function markSeen(){if(!D.les.seen.includes(li)){D.les.seen.push(li);S.save()}$('#qLock').hidden=true;$('#qBox').hidden=false;renderSteps()}
+$('#vid').addEventListener('ended',markSeen);
+$('#vid').addEventListener('timeupdate',e=>{const v=e.target;if(v.duration&&v.currentTime>=v.duration-3)markSeen()});
+$('#qBox').addEventListener('change',e=>{const l=LES[li],ok=+e.target.value===l.a,fb=$('#lfb');fb.className='fb '+(ok?'ok':'no');fb.textContent=ok?'答對了！':'再想想看。'+l.h;if(ok){if(!D.les.ok.includes(li))D.les.ok.push(li);S.save();$('#recap').hidden=false;$('#vNext').hidden=li>=2;renderSteps()}});
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('.stp');if(b&&!b.disabled){$('#vid').pause();loadLes(+b.dataset.i)}});
+$('#vNext').addEventListener('click',()=>{$('#vid').pause();loadLes(li+1)});
+loadLes(Math.min(D.les.ok.length,2));
+/* ---- 語音旁白（裝置內建語音，依字幕時間朗讀）---- */
+const CUES=[[[0.0, 6.0, "微課程 1／3：重心越低越穩"], [6.0, 11.0, "這兩座塔一樣高、用一樣的材料。"], [11.0, 16.0, "差別只有一個：砝碼放的位置。"], [16.0, 21.0, "左邊放在塔頂，右邊放在塔底。"], [21.0, 26.0, "如果地面開始搖晃，哪一座會先倒？"], [26.0, 30.0, "來看看實驗結果！"], [30.0, 36.0, "地面一搖，砝碼在頂端的塔晃得很厲害……"], [36.0, 40.0, "最後倒下了。"], [40.0, 46.0, "砝碼在底部的塔，雖然也會晃，但撐住了。"], [46.0, 52.0, "為什麼位置不一樣，結果差這麼多？"], [52.0, 57.0, "答案和「重心」有關。"], [57.0, 63.0, "重心，就是一個物體重量集中的那一點。"], [63.0, 69.0, "用一根手指頂住尺的正中間，尺就能平衡。"], [69.0, 74.0, "這個平衡點，就是尺的重心。"], [74.0, 79.0, "如果在尺的一端加上橡皮擦……"], [79.0, 85.0, "平衡點就會往重的那一邊移動。"], [85.0, 92.0, "所以：重的東西放在哪裡，重心就往哪裡跑。"], [92.0, 97.0, "為什麼重心低，比較不容易倒？"], [97.0, 103.0, "我們把兩個一樣的盒子，往右邊推斜。"], [103.0, 109.0, "藍點是重心，從重心往下畫一條直線。"], [109.0, 116.0, "只要這條線還落在底部範圍裡，盒子就會倒回來。"], [116.0, 123.0, "重心高的盒子，稍微推斜一點，直線就跑出底部……"], [123.0, 127.0, "於是就翻倒了。"], [127.0, 133.0, "重心低的盒子，要推斜很多才會翻倒。"], [133.0, 138.0, "重心越低，越穩。"], [138.0, 143.0, "還有一個辦法：把底座加寬。"], [143.0, 150.0, "重心高度一樣，底座越寬，直線越不容易跑出去。"], [150.0, 157.0, "所以「底座寬度」和「重心高度」都會影響穩不穩。"], [157.0, 165.0, "這兩個一起比較的方法，叫做「高寬比」，第 3 支影片會教。"], [165.0, 171.0, "生活中也到處都是「重心低比較穩」的例子。"], [171.0, 178.0, "不倒翁的底部又圓又重，推倒了會自己站起來。"], [178.0, 185.0, "書櫃要把重的書放在下層，比較不會倒下來。"], [185.0, 192.0, "地震時，櫃子上方的重物最容易掉落或讓櫃子翻倒。"], [192.0, 199.0, "所以家裡的重物要放低，高的櫃子要固定在牆上。"], [199.0, 204.0, "快問快答"], [204.0, 214.0, "先暫停影片，想一想再按播放。"], [214.0, 221.0, "答案是 A 和 C！"], [221.0, 229.0, "加寬底座、讓下方更重，都能讓重心的直線留在底座裡；B 會讓重心更高、更容易倒。"], [229.0, 233.0, "今天學到的三件事"], [233.0, 239.0, "重心是重量集中的平衡點"], [239.0, 245.0, "重心越低，越不容易翻倒"], [245.0, 251.0, "底座越寬，也越穩"], [251.0, 256.0, "任務時間！打開「工程小隊長」網頁教材"], [256.0, 263.0, "在震動台勾選「頂端放砝碼」，比較有砝碼、沒砝碼各能撐幾秒，記錄下來。"]], [[0.0, 6.0, "微課程 2／3：三角形不會變形"], [6.0, 11.0, "用冰棒棍和圖釘，做出兩個框。"], [11.0, 16.0, "一個是正方形，一個是三角形。"], [16.0, 22.0, "棍子的長度都不能改變，只有接點可以轉動。"], [22.0, 27.0, "從旁邊推一推，哪一個會被推歪？"], [27.0, 31.0, "來推推看！"], [31.0, 37.0, "正方形一推，就歪成斜斜的平行四邊形。"], [37.0, 43.0, "四根棍子的長度都沒變，但角度變了。"], [43.0, 49.0, "三角形用同樣的力氣推，形狀完全不變。"], [49.0, 55.0, "這就是三角形最厲害的地方：它很「穩固」。"], [55.0, 59.0, "為什麼會這樣？"], [59.0, 66.0, "三角形只要三個邊的長度決定了，形狀就只有一種。"], [66.0, 73.0, "所以三根棍子一接起來，角度就被「鎖住」了。"], [73.0, 79.0, "四邊形就不一樣：四個邊一樣長，可以是正方形……"], [79.0, 85.0, "也可以是各種斜斜的菱形，形狀不只一種。"], [85.0, 92.0, "形狀不只一種，就表示它容易被推成別的形狀。"], [92.0, 97.0, "那正方形的框要怎麼變穩？"], [97.0, 101.0, "加一根斜撐！"], [101.0, 107.0, "斜撐把正方形分成兩個三角形。"], [107.0, 114.0, "兩個三角形都鎖住了，整個框就推不歪了。"], [114.0, 121.0, "這就是工程師最常用的方法：用三角形補強。"], [121.0, 126.0, "生活中，到處都看得到三角形補強。"], [126.0, 132.0, "高壓電塔：一格一格的交叉斜撐。"], [132.0, 138.0, "屋頂的桁架：用很多三角形撐起屋頂。"], [138.0, 144.0, "腳踏車的車架：前面就是一個大三角形。"], [144.0, 150.0, "鐵橋：一整排三角形，讓橋又輕又堅固。"], [150.0, 156.0, "地震來的時候，地面會左右搖晃。"], [156.0, 162.0, "建築物會受到從側面推過來的力量。"], [162.0, 169.0, "沒有補強的框架，就像正方形一樣容易被推歪。"], [169.0, 177.0, "所以很多建築會加上斜撐或剪力牆，抵抗側面的力量。"], [177.0, 182.0, "快問快答"], [182.0, 192.0, "先暫停影片，想一想再按播放。"], [192.0, 199.0, "答案是 B！"], [199.0, 207.0, "斜撐把正方形分成兩個三角形，三角形的形狀被鎖住，所以推不歪。"], [207.0, 211.0, "今天學到的三件事"], [211.0, 217.0, "三邊長度固定，三角形就不會變形"], [217.0, 223.0, "四邊形容易被推成平行四邊形"], [223.0, 229.0, "加斜撐，把框架變成三角形"], [229.0, 234.0, "任務時間！打開「工程小隊長」網頁教材"], [234.0, 241.0, "在震動台勾選「加上斜撐」，用同樣的底座和樓層比較有斜撐、沒斜撐各撐幾秒。"]], [[0.0, 6.0, "微課程 3／3：高寬比 = 高度 ÷ 底寬"], [6.0, 12.0, "前面學到：底座越寬、越矮，塔越穩。"], [12.0, 18.0, "但如果兩座塔高度不同、底座也不同呢？"], [18.0, 26.0, "左邊高 40 公分、底寬 10 公分；右邊高 60 公分、底寬 20 公分。"], [26.0, 33.0, "哪一座比較「矮胖」？光用眼睛看，不太容易判斷。"], [33.0, 39.0, "工程師用一個數字來比較：高寬比。"], [39.0, 45.0, "高寬比 = 高度 ÷ 底寬。"], [45.0, 51.0, "左邊：40 ÷ 10 = 4。"], [51.0, 57.0, "右邊：60 ÷ 20 = 3。"], [57.0, 64.0, "右邊的高寬比比較小，代表它其實比較矮胖。"], [64.0, 70.0, "高度和底寬的單位要一樣，例如都用公分。"], [70.0, 74.0, "換你算算看！"], [74.0, 82.0, "A 塔：高 48、底寬 12。B 塔：高 45、底寬 15。C 塔：高 40、底寬 20。"], [82.0, 88.0, "請算出三座塔的高寬比，並排出最穩到最不穩。"], [88.0, 95.0, "答案：A 是 4，B 是 3，C 是 2。"], [95.0, 102.0, "所以 C 最穩，接著是 B，最不穩的是 A。"], [102.0, 107.0, "高寬比的數字代表什麼？"], [107.0, 113.0, "數字越小：塔越矮胖，通常越穩。"], [113.0, 119.0, "數字越大：塔越細高，搖晃時越容易倒。"], [119.0, 127.0, "注意！要在材料、斜撐、砝碼都一樣的情況下比較，才公平。"], [127.0, 134.0, "我們用虛擬震動台做了一個實驗：只改變高寬比。"], [134.0, 141.0, "其他條件都一樣：沒有斜撐、沒有砝碼、震度 3 級。"], [141.0, 147.0, "高寬比 2 和 3 的塔，都撐滿 30 秒。"], [147.0, 155.0, "高寬比 4 只撐 21 秒，5 撐 13 秒，6 撐 9 秒，7 只剩 7 秒。"], [155.0, 161.0, "高寬比越大，撐住的時間越短。"], [161.0, 167.0, "這種把數據畫成折線圖的方法，數學課也學過喔。"], [167.0, 173.0, "真正的高樓又細又高，工程師怎麼讓它站穩？"], [173.0, 181.0, "他們不只靠形狀，還會加上斜撐、更粗的柱子和很深的地基。"], [181.0, 189.0, "台北 101 裡還掛著一顆大鋼球，叫做阻尼器，用來減少大樓的晃動。"], [189.0, 195.0, "所以高寬比是重要的線索，但不是唯一的辦法。"], [195.0, 200.0, "快問快答"], [200.0, 210.0, "先暫停影片，想一想再按播放。"], [210.0, 217.0, "答案是 B！"], [217.0, 225.0, "高寬比 = 40 ÷ 底寬 ≤ 2，所以底寬至少 20 公分；而且不能超過任務限制的 25 公分。"], [225.0, 229.0, "今天學到的三件事"], [229.0, 235.0, "高寬比 = 高度 ÷ 底寬（單位要一樣）"], [235.0, 241.0, "數字越小越矮胖，通常越穩"], [241.0, 247.0, "比較時，其他條件要一樣才公平"], [247.0, 252.0, "任務時間！打開「工程小隊長」網頁教材"], [252.0, 259.0, "在震動台一次只改「底座寬度」或「樓層數」，記錄高寬比和撐住秒數，畫成折線圖。"]]];
+var narr=true,lastCue=-1,zhVoice=null;
+const synth=window.speechSynthesis;
+function pickVoice(){if(!synth)return;const vs=synth.getVoices();zhVoice=vs.find(v=>/zh[-_]TW/i.test(v.lang))||vs.find(v=>/zh[-_](HK|Hant)/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null;$('#narrN').textContent=!synth?'這個瀏覽器不支援語音旁白。':zhVoice?'':'這台裝置找不到中文語音，請看字幕。'}
+if(synth){pickVoice();synth.onvoiceschanged=pickVoice}else pickVoice();
+function sayCue(i){if(!synth||!narr||LES[li].voiced)return;synth.cancel();const u=new SpeechSynthesisUtterance(CUES[li][i][2].replace(/／/g,'之'));u.lang=zhVoice?zhVoice.lang:'zh-TW';if(zhVoice)u.voice=zhVoice;u.rate=1.05;synth.speak(u)}
+const vid=$('#vid');
+vid.addEventListener('timeupdate',()=>{if(vid.paused||!narr||LES[li].voiced)return;const t=vid.currentTime,c=CUES[li].findIndex(q=>t>=q[0]&&t<q[1]);if(c!==-1&&c!==lastCue){lastCue=c;sayCue(c)}});
+vid.addEventListener('pause',()=>{if(synth)synth.cancel()});
+vid.addEventListener('seeking',()=>{lastCue=-1;if(synth)synth.cancel()});
+vid.addEventListener('play',()=>{lastCue=-1});
+$('#narr').addEventListener('click',()=>{narr=!narr;$('#narr').setAttribute('aria-pressed',narr);$('#narr').textContent=narr?'語音旁白：開':'語音旁白：關';if(!narr&&synth)synth.cancel();else lastCue=-1});
+
+/* ---- 第 1 關：任務卡分類 ---- */
+const cards=[['塔高至少 40 公分','g'],['竹籤最多 30 根','l'],['撐過震度 3 級 30 秒','g'],['預算不超過 NT$100','l'],['頂端能放 50 公克砝碼','g'],['底座不超過 25×25 公分','l']];
+D.sorted=D.sorted||[];
+function renderSort(){const left=cards.map((c,i)=>i).filter(i=>!D.sorted.includes(i));
+ $('#binG').innerHTML='<h4>通關條件（要做到）</h4>'+D.sorted.filter(i=>cards[i][1]==='g').map(i=>`<div class="got">${cards[i][0]}</div>`).join('');
+ $('#binL').innerHTML='<h4>裝備限制（不能超過）</h4>'+D.sorted.filter(i=>cards[i][1]==='l').map(i=>`<div class="got">${cards[i][0]}</div>`).join('');
+ $('#pickBox').innerHTML=left.length?`<div class="pick" id="pk" data-i="${left[0]}"><span class="t">第 ${D.sorted.length+1} / 6 張：${cards[left[0]][0]}</span><button data-c="g">通關條件</button><button data-c="l">裝備限制</button><span class="fb" id="pkFb"></span></div>`:'<div class="accepted" style="background:#e3f4ea;color:var(--ok)">6 張任務卡全部分類完成！</div>';lv1()}
+$('#pickBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const pk=$('#pk'),i=+pk.dataset.i;if(cards[i][1]===b.dataset.c){D.sorted.push(i);S.save();renderSort()}else{pk.classList.remove('shake');void pk.offsetWidth;pk.classList.add('shake');$('#pkFb').className='fb no';$('#pkFb').textContent=cards[i][1]==='g'?'這是要「做到」的目標喔！':'這是「不能超過」的規定喔！'}});
+function lv1(){const a=D.sorted.length===6,b=!!D.q_e1,c=D.ideas.length>0||(D.idea||'').trim().length>=2;[a,b,c].forEach((v,k)=>$('#ck'+(k+1)).classList.toggle('ok',v));const n=a+b+c;[...$('#stars').children].forEach((s,k)=>s.classList.toggle('on',k<n));$('#starN').textContent=n+' / 3';$('#accept').disabled=n<3;$('#lockN').textContent=n<3?'拿到 3 顆星後才能接受任務。':'太棒了！按下按鈕接受任務。';$('#acc').hidden=!D.done.includes(0)}
+$('#accept').addEventListener('click',()=>{complete(0);lv1();show(1)});
+document.querySelectorAll('[data-k]').forEach(el=>{el.value=D[el.dataset.k]||'';el.addEventListener('input',()=>{D[el.dataset.k]=el.value;S.save()})});
+
+/* ---- 震動台模擬（教學用簡化模型）---- */
+const cv=$('#cv'),fig=$('#fig'),hud=$('#hud');const ctl={base:$('#base'),fl:$('#fl'),mag:$('#mag'),brace:$('#brace'),top:$('#top'),damp:$('#damp')};
+const demand=[0,.12,.2,.3,.42,.56];
+let anim=null,simT=0,tilt=0;
+function params(){const b=+ctl.base.value,h=+ctl.fl.value*8;let cap=(b/h)*(ctl.brace.checked?1.8:1)*(ctl.top.checked?.75:1);const dem=demand[+ctl.mag.value]*(ctl.damp.checked?.55:1);return{b,h,ratio:h/b,cap,dem}}
+function outs(){$('#baseO').textContent=ctl.base.value+' 公分';$('#flO').textContent=ctl.fl.value+' 層';$('#magO').textContent=ctl.mag.value+' 級';const p=params();if(!anim){hud.innerHTML=`準備好了<small>塔高 ${p.h} 公分・高寬比 ${p.ratio.toFixed(1)}</small>`;tilt=0;draw()}}
+Object.values(ctl).forEach(c=>c.addEventListener('input',()=>{outs();fair()}));
+/* ---- 公平測試：一次只改一個條件 ---- */
+const KEYS=[['base','底座寬度'],['fl','樓層數'],['mag','震度'],['brace','斜撐'],['top','砝碼'],['damp','阻尼器']];
+const val=k=>ctl[k].type==='checkbox'?ctl[k].checked:+ctl[k].value;
+const logVal=(l,k)=>({base:l.b,fl:l.h/8,mag:l.m,brace:!!l.br,top:!!l.tp,damp:!!l.dp})[k];
+function changed(){const L=D.logs;if(!L.length)return null;const l=L[L.length-1];return KEYS.filter(([k])=>val(k)!==logVal(l,k))}
+function fair(){const ch=changed(),f=$('#fair');if(!D.damp){ctl.mag.value=3;$('#magO').textContent='3 級'}$('#magNote').hidden=!!D.damp;
+ KEYS.forEach(([k])=>{const lock=!!(ch&&ch.length&&!ch.some(c=>c[0]===k))||(k==='mag'&&!D.damp);ctl[k].disabled=lock||!!anim;(ctl[k].closest('.tog')||ctl[k].previousElementSibling).classList.toggle('lockd',lock)});
+ $('#go').textContent=ch?'開始搖晃':'搖晃起始設計';
+ if(!ch)f.innerHTML='第 1 次：可以先調整成你們小組的<b>起始設計</b>，再按上方「搖晃起始設計」，當作比較的基準。';
+ else if(!ch.length)f.innerHTML='改<b>一個</b>地方再搖晃，看看它有沒有讓塔更穩。';
+ else f.innerHTML=`這次改變：<b>${ch.map(c=>c[1]).join('、')}</b>。其他條件先鎖住，搖晃後再解鎖。<br><button id="undo">復原這次的改變</button>`;
+ const L=D.logs,n=L.filter((l,i)=>i===0||l.ch!=='重測').length;$('#go2').disabled=n<3}
+$('#fair').addEventListener('click',e=>{if(e.target.id!=='undo')return;const l=D.logs[D.logs.length-1];ctl.base.value=l.b;ctl.fl.value=l.h/8;ctl.mag.value=l.m;ctl.brace.checked=!!l.br;ctl.top.checked=!!l.tp;ctl.damp.checked=!!l.dp;outs();fair()});
+function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;const r=(devicePixelRatio||1)*(+stage.dataset.s||1);cv.width=W*r;cv.height=H*r;const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+ const p=params(),sc=Math.min((H-70)/70,(W-40)/40),shake=anim?Math.sin(simT*9)*demand[+ctl.mag.value]*14:0,gy=H-30,cx=W/2+shake;
+ g.fillStyle='#ffcc1a';g.fillRect(cx-p.b*sc/2-30,gy,p.b*sc+60,12);g.fillStyle='#E4DCCB';g.fillRect(0,gy+12,W,30);
+ g.save();g.translate(cx,gy);g.rotate(tilt);g.strokeStyle='#2246d8';g.lineWidth=3;g.lineJoin='round';
+ const bw=p.b*sc,fh=8*sc,n=+ctl.fl.value,taper=bw*.15;
+ for(let i=0;i<n;i++){const w0=bw-taper*i/n,w1=bw-taper*(i+1)/n,y0=-i*fh,y1=-(i+1)*fh;g.beginPath();g.moveTo(-w0/2,y0);g.lineTo(-w1/2,y1);g.lineTo(w1/2,y1);g.lineTo(w0/2,y0);g.closePath();g.stroke();if(ctl.brace.checked){g.beginPath();g.moveTo(-w0/2,y0);g.lineTo(w1/2,y1);g.stroke()}}
+ if(ctl.top.checked){g.fillStyle='#121a33';g.fillRect(-10,-n*fh-14,20,14)}
+ if(ctl.damp.checked){g.fillStyle='#ffcc1a';g.beginPath();g.arc(-Math.sin(simT*9)*6,-n*fh*.6,8,0,7);g.fill()}
+ g.restore()}
+$('#go').addEventListener('click',()=>{if(anim)return;if(view!=='sim')document.querySelector('.seg [data-v=sim]').click();const p=params();simT=0;tilt=0;const ratio=p.cap/p.dem,survive=ratio>=1?30:Math.max(2,Math.round(30*ratio*ratio));let t0=null;$('#go').disabled=true;anim=-1;fair();
+ const step=ts=>{if(t0===null)t0=ts;simT=(ts-t0)/1000*5;const sway=Math.min(1,p.dem/p.cap)*.12;
+  if(simT<survive){tilt=Math.sin(simT*9)*sway;hud.innerHTML=`搖晃中… ${Math.floor(simT)} 秒<small>震度 ${ctl.mag.value} 級</small>`;draw();anim=requestAnimationFrame(step)}
+  else if(survive<30&&tilt<1.4){tilt+=.05;draw();anim=requestAnimationFrame(step)}
+  else{anim=null;$('#go').disabled=false;const ok=survive>=30;hud.innerHTML=(ok?'撐住了！30 秒':`倒了，撐住 ${survive} 秒`)+`<small>高寬比 ${p.ratio.toFixed(1)}</small>`;if(!ok&&ctl.damp.checked)hud.innerHTML+='<small>阻尼器能減少晃動，但塔本身也要夠穩。試試加斜撐或加寬底座。</small>';
+   const ch0=changed();D.logs.push({b:p.b,h:p.h,r:p.ratio.toFixed(1),br:ctl.brace.checked,tp:ctl.top.checked,m:+ctl.mag.value,s:survive,dp:ctl.damp.checked,ch:ch0?(ch0.length?ch0.map(c=>c[1]).join('、'):'重測'):'起始設計'});S.save();fair();renderChart();renderLog();if(ok){tilt=0;draw()}}};
+ anim=requestAnimationFrame(step)});
+function renderLog(){const L=D.logs,start=0,rows=L;let html=rows.map((l,i)=>`<tr><td>${start+i+1}</td><td>${l.ch||'—'}</td><td class="n">${l.b}</td><td class="n">${l.h}</td><td class="n">${l.h/8}</td><td class="n">${l.r}</td><td>${l.br?'有':'無'}${l.dp?'＋阻尼':''}</td><td>${l.tp?'有':'無'}</td><td class="n">${l.m}</td><td class="n">${l.s}</td><td style="color:var(--${l.s>=30?'ok':'bad'})">${l.s>=30?'通過':'倒塌'}</td></tr>`).join('');for(let i=rows.length;i<4;i++)html+=`<tr><td colspan="11" class="note">${i===0&&!L.length?'還沒有紀錄，先搖一次看看！':''}</td></tr>`;$('#log').innerHTML=html;
+ const ts=$('#tscroll');ts.scrollTop=ts.scrollHeight;
+ $('#logHint').textContent=(L.length>4?`共 ${L.length} 次，上下拖動可看前面的紀錄。`:'')+(()=>{const n=L.filter((l,i)=>i===0||l.ch!=='重測').length;return n>=3?'完成 3 次公平測試，可以過關了！比較看看哪個改變最有效。':`公平測試 ${n} / 3 次。`})()}
+$('#clr').addEventListener('click',()=>{D.logs=[];S.save();renderLog();fair();renderChart()});
+/* ---- 統計圖表 ---- */
+let view='sim';
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#chart').hidden=view==='sim';$('#hud').hidden=view!=='sim';renderChart()});
+function renderChart(){if(view==='sim')return;const L=D.logs,el=$('#chart');const W=700,H=250,X0=50,X1=W-14,Y0=H-46,Y1=12,ys=s=>Y0-s/30*(Y0-Y1);
+ const grid=[0,10,20,30].map(s=>`<line x1="${X0}" x2="${X1}" y1="${ys(s)}" y2="${ys(s)}" stroke="#E4DCCB"/><text x="${X0-8}" y="${ys(s)+4}" font-size="12" text-anchor="end" fill="#5a6278">${s}</text>`).join('')+`<text x="14" y="${(Y0+Y1)/2}" font-size="12" fill="#5a6278" transform="rotate(-90 14 ${(Y0+Y1)/2})" text-anchor="middle">撐住秒數</text>`;
+ if(!L.length){el.innerHTML='<h4>還沒有資料</h4><p class="note">先到震動台搖一次，圖表就會出現。</p>';return}
+ if(view==='bar'){el.innerHTML=`<h4>長條圖：不同高寬比撐住幾秒</h4><p class="note">綠色＝撐滿 30 秒，紅色＝倒塌，▲＝有斜撐。虛線是目標 30 秒。${L.length>8?'左右拖動可以看前面的紀錄。':''}</p><div class="bwrap"><svg class="yax" id="yax"></svg><div class="bscroll" id="bscroll"><svg id="bsvg" role="img" aria-label="每次測試撐住秒數長條圖"></svg></div></div>`;
+  const sc=$('#bscroll'),slot=74,Wp=Math.max(sc.clientWidth,L.length*slot);$('#bsvg').setAttribute('width',Wp);$('#bsvg').setAttribute('height',1);const Hp=sc.clientHeight-2,b0=Hp-56,b1=14,yy=s=>b0-s/30*(b0-b1);
+  $('#yax').setAttribute('viewBox',`0 0 54 ${Hp}`);$('#yax').style.height=Hp+'px';
+  $('#yax').innerHTML=[0,10,20,30].map(s=>`<text x="48" y="${yy(s)+4}" font-size="12" text-anchor="end" fill="#5a6278">${s}</text>`).join('')+`<text x="12" y="${(b0+b1)/2}" font-size="12" fill="#5a6278" transform="rotate(-90 12 ${(b0+b1)/2})" text-anchor="middle">撐住秒數</text><text x="52" y="${b0+17}" font-size="12" font-weight="700" text-anchor="end" fill="#121a33">高寬比</text><text x="52" y="${b0+33}" font-size="11" text-anchor="end" fill="#5a6278">測試</text>`;
+  const sv=$('#bsvg');sv.setAttribute('width',Wp);sv.setAttribute('height',Hp);sv.setAttribute('viewBox',`0 0 ${Wp} ${Hp}`);
+  const bw=Math.max(slot,Wp/Math.max(L.length,1));
+  sv.innerHTML=[0,10,20].map(s=>`<line x1="0" x2="${Wp}" y1="${yy(s)}" y2="${yy(s)}" stroke="#E4DCCB"/>`).join('')+`<line x1="0" x2="${Wp}" y1="${yy(30)}" y2="${yy(30)}" stroke="#2246d8" stroke-dasharray="6 5" stroke-width="2"/>`+
+   L.map((l,i)=>{const w=Math.min(56,bw*.64),x=i*bw+(bw-w)/2,ok=l.s>=30;return `<rect x="${x}" y="${yy(l.s)}" width="${w}" height="${b0-yy(l.s)}" rx="4" fill="${ok?'#0b7a43':'#c2361f'}" fill-opacity="${ok?.85:.75}"/><text x="${x+w/2}" y="${yy(l.s)-5}" font-size="12.5" font-weight="700" text-anchor="middle" fill="#121a33">${l.s}</text>${l.br?`<text x="${x+w/2}" y="${b0-8}" font-size="13" text-anchor="middle" fill="#fff">▲</text>`:''}<text x="${x+w/2}" y="${b0+17}" font-size="13" font-weight="700" text-anchor="middle" fill="#121a33">${l.r}</text><text x="${x+w/2}" y="${b0+33}" font-size="11.5" text-anchor="middle" fill="#5a6278">第${i+1}次</text>`}).join('')+`<line x1="0" x2="${Wp}" y1="${b0}" y2="${b0}" stroke="#121a33"/>`;
+  sc.scrollLeft=sc.scrollWidth}
+ else{const rs=L.map(l=>+l.r),lo=Math.floor(Math.min(...rs,1)),hi=Math.ceil(Math.max(...rs,lo+1)),xs=r=>X0+20+(r-lo)/(hi-lo)*(X1-X0-40);
+  const ser=[[false,'沒有斜撐','#c2361f'],[true,'有斜撐','#2246d8']].map(([br,name,col])=>{const pts=L.filter(l=>!!l.br===br&&!l.tp&&!l.dp&&l.m===3).map(l=>[+l.r,l.s]).sort((a,b)=>a[0]-b[0]);if(!pts.length)return '';return `<polyline fill="none" stroke="${col}" stroke-width="3" points="${pts.map(p=>xs(p[0])+','+ys(p[1])).join(' ')}"/>`+pts.map(p=>`<circle cx="${xs(p[0])}" cy="${ys(p[1])}" r="5" fill="${col}"/>`).join('')}).join('');
+  let ticks='';for(let t=lo;t<=hi;t+=hi-lo>6?2:1)ticks+=`<text x="${xs(t)}" y="${Y0+16}" font-size="12" text-anchor="middle" fill="#5a6278">${t}</text>`;
+  el.innerHTML=`<h4>折線圖：高寬比和撐住秒數</h4><p class="note"><span style="color:#2246d8;font-weight:700">● 有斜撐</span>　<span style="color:#c2361f;font-weight:700">● 沒有斜撐</span>　只畫「沒放砝碼、沒阻尼器、震度 3 級」的測試，比較才公平。</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="高寬比與撐住秒數折線圖">${grid}${ser}<line x1="${X0}" x2="${X1}" y1="${Y0}" y2="${Y0}" stroke="#121a33"/>${ticks}<text x="${(X0+X1)/2}" y="${Y0+34}" font-size="12" text-anchor="middle" fill="#5a6278">高寬比</text></svg>`}}
+
+$('#toSim').addEventListener('click',()=>{$('#dampRow').hidden=false;D.damp=true;show(1);outs();fair();$('#fair').innerHTML+='<br>阻尼器挑戰：先只把<b>震度</b>調到 5 級搖一次，下一次再只勾<b>阻尼器</b>，比較兩次秒數。'});
+if(D.damp)$('#dampRow').hidden=false;
+new ResizeObserver(()=>draw()).observe(fig);
+
+/* ---- 第 4 關：設計日誌 ---- */
+const BW=[10,15,20,25],FL=[3,4,5,6,7,8];
+const WHYS=['高寬比比較小','有斜撐不容易變形','重心比較低','符合任務條件','用的材料比較少','比較容易做'];
+const CHG=['原始設計','底座加寬','底座縮小','樓層增加','樓層減少','加上斜撐','加更多斜撐','底部加黏土配重','接點補強（膠帶）','其他'];
+const RES=['撐滿 30 秒','傾斜但沒倒','框架變形','接點鬆脫','倒塌'];
+D.plans=D.plans||{A:{b:0,f:0,br:false,w:false},B:{b:0,f:0,br:false,w:false}};
+if(D.pick&&D.pick.length>1)D.pick=D.pick.slice(-1);D.whys=D.whys||[];
+D.tests.forEach(t=>{if(!CHG.includes(t.c))t.c='';if(!RES.includes(t.r))t.r=''});
+function planOk(q){return q.b>0&&q.f>0}
+function cost(q){const st=4*q.f+(q.br?q.f:0)+(q.b>=20?4:2),tp=q.f,cl=q.w?4:0;return{st,tp,cl,nt:st*2+tp*3+cl*5}}
+function planPass(q){if(!planOk(q))return false;const c=cost(q);return q.f*8>=40&&c.st<=30&&c.nt<=100}
+function renderPlans(){$('#plans').innerHTML=['A','B'].map(k=>{const q=D.plans[k],h=q.f*8,r=q.b?h/q.b:0;
+ const seg=(f,arr,u)=>`<div class="sg">${arr.map(v=>`<button data-pk="${k}" data-f="${f}" data-v="${v}" aria-pressed="${q[f]===v}">${v}${u}</button>`).join('')}</div>`;
+ const tg=(f,t)=>`<button data-pk="${k}" data-f="${f}" data-v="t" aria-pressed="${q[f]}">${t}</button>`;
+ const c=cost(q),Y=t=>`<span class="ok">${t}</span>`,N=t=>`<span class="no">${t}</span>`;
+ const calc=planOk(q)?`塔高 <b>${h} 公分</b>，高寬比 <b>${r.toFixed(1)}</b>　${h>=40?Y('高度達標'):N('不到 40')}<br>竹籤 <b>${c.st}</b> 根・膠帶 ${c.tp} 段${c.cl?`・黏土 ${c.cl} 塊`:''}＝<b>NT$${c.nt}</b>　${[c.st>30?'竹籤超過 30 根':'',c.nt>100?'超過預算':''].filter(Boolean).map(N).join('・')}${c.st<=30&&c.nt<=100?Y('預算內'):''}`:'請點選底寬和樓層。';
+ return `<div class="pl${D.pick===k?' on':''}"><h4>方案 ${k}</h4><div class="row"><span>底寬</span>${seg('b',BW,'')}<span class="note" style="width:auto">公分</span></div><div class="row"><span>樓層</span>${seg('f',FL,'')}<span class="note" style="width:auto">層×8 公分</span></div><div class="row"><span>補強</span><div class="sg">${tg('br','加斜撐')}${tg('w','底部配重')}</div></div><div class="calc">${calc}</div></div>`}).join('')}
+$('#plans').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=D.plans[b.dataset.pk],f=b.dataset.f;if(b.dataset.v==='t')q[f]=!q[f];else q[f]=+b.dataset.v;S.save();renderPlans();renderPick();lv4()});
+function renderPick(){[...$('#pickB').children].forEach(b=>b.setAttribute('aria-pressed',D.pick===b.dataset.p));const w=$('#pickW'),q=D.pick&&D.plans[D.pick];w.className='fb '+(q&&planPass(q)?'ok':'no');w.textContent=!q?'':!planOk(q)?'這個方案還沒設定完成。':planPass(q)?'這個方案符合所有任務條件！':'這個方案不符合任務條件（高度、竹籤或預算），請調整或改選。';$('#whys').innerHTML=WHYS.map((t,i)=>`<button class="idea" data-i="${i}" aria-pressed="${D.whys.includes(i)}">${t}</button>`).join('')}
+$('#pickB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;D.pick=b.dataset.p;S.save();renderPick();renderPlans();lv4()});
+$('#whys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;D.whys=D.whys.includes(i)?D.whys.filter(x=>x!==i):[...D.whys,i];S.save();renderPick();lv4()});
+$('#ruleB').addEventListener('click',()=>{const h=$('#ruleP').hidden;$('#ruleP').hidden=!h;$('#ruleB').setAttribute('aria-expanded',h)});
+/* 草圖 */
+const sk=$('#sk'),sx=sk.getContext('2d');let skMode='pen',skDown=false,skLast=null;
+function skBlank(){sx.fillStyle='#fff';sx.fillRect(0,0,sk.width,sk.height)}
+function skLoad(){skBlank();if(D.sketch){const im=new Image();im.onload=()=>sx.drawImage(im,0,0,sk.width,sk.height);im.src=D.sketch}}
+function skSave(){try{D.sketch=sk.toDataURL('image/jpeg',0.75);S.save()}catch(e){}lv4()}
+function skPt(e){const r=sk.getBoundingClientRect();return[(e.clientX-r.left)*sk.width/r.width,(e.clientY-r.top)*sk.height/r.height]}
+sk.addEventListener('pointerdown',e=>{skDown=true;skLast=skPt(e);sk.setPointerCapture(e.pointerId)});
+sk.addEventListener('pointermove',e=>{if(!skDown)return;const p=skPt(e);sx.strokeStyle=skMode==='pen'?'#1b2a6b':'#fff';sx.lineWidth=skMode==='pen'?4:26;sx.lineCap='round';sx.lineJoin='round';sx.beginPath();sx.moveTo(...skLast);sx.lineTo(...p);sx.stroke();skLast=p;sk.dataset.drawn=1});
+sk.addEventListener('pointerup',()=>{if(skDown){skDown=false;if(sk.dataset.drawn){delete sk.dataset.drawn;skSave()}}});
+function skSet(m){skMode=m;$('#skPen').setAttribute('aria-pressed',m==='pen');$('#skEr').setAttribute('aria-pressed',m==='er')}
+$('#skPen').addEventListener('click',()=>skSet('pen'));$('#skEr').addEventListener('click',()=>skSet('er'));
+$('#skClr').addEventListener('click',()=>{skBlank();D.sketch='';S.save();lv4()});
+$('#skUp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{skBlank();const s=Math.min(sk.width/im.width,sk.height/im.height),w=im.width*s,h=im.height*s;sx.drawImage(im,(sk.width-w)/2,(sk.height-h)/2,w,h);URL.revokeObjectURL(im.src);skSave()};im.src=URL.createObjectURL(f);e.target.value=''});
+/* 測試紀錄 */
+function opts(arr,v,ph){return `<option value="">${ph}</option>`+arr.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}
+function renderTests(){$('#tests').innerHTML=D.tests.map((t,i)=>`<tr><td>${i+1}</td><td><select data-t="${i}" data-f="c" aria-label="第${i+1}次改了什麼">${opts(CHG,t.c,'請選擇')}</select></td><td class="n"><input data-t="${i}" data-f="s" type="number" min="0" max="30" inputmode="numeric" value="${esc(t.s)}" style="width:62px;text-align:right" aria-label="第${i+1}次撐幾秒"></td><td><select data-t="${i}" data-f="r" aria-label="第${i+1}次結果">${opts(RES,t.r,'請選擇')}</select></td><td>${i?`<button class="del" data-del="${i}" aria-label="刪除第${i+1}次">✕</button>`:''}</td></tr>`).join('');$('#addT').disabled=D.tests.length>=6}
+$('#tests').addEventListener('input',e=>{const i=e.target.dataset.t;if(i===undefined)return;D.tests[i][e.target.dataset.f]=e.target.value;S.save();lv4()});
+$('#tests').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;D.tests.splice(+b.dataset.del,1);S.save();renderTests();lv4()});
+$('#addT').addEventListener('click',()=>{if(D.tests.length>=6)return;D.tests.push({c:'',s:'',r:''});S.save();renderTests();lv4()});
+function testsDone(){return D.tests.filter(t=>t.c&&t.s!==''&&t.r).length}
+function lv4(){const v=[planOk(D.plans.A)&&planOk(D.plans.B),!!D.pick&&planPass(D.plans[D.pick])&&D.whys.length>0,!!D.sketch,testsDone()>=3];[...$('#ck4').children].forEach((li,k)=>li.classList.toggle('ok',v[k]));const n=v.filter(Boolean).length;[...$('#stars4').children].forEach((s,k)=>s.classList.toggle('on',k<n));$('#go4').disabled=n<4&&!D.done.includes(3)}
+const pTxt=k=>{const q=D.plans[k];if(!planOk(q))return'未完成';const c=cost(q);return`底寬${q.b}公分、${q.f}層（高${q.f*8}公分，高寬比${(q.f*8/q.b).toFixed(1)}）${q.br?'、加斜撐':''}${q.w?'、底部配重':''}；竹籤${c.st}根、膠帶${c.tp}段${c.cl?`、黏土${c.cl}塊`:''}，共NT$${c.nt}`};
+$('#copy').addEventListener('click',async()=>{const txt=`【工程小隊長 設計日誌】\n方案A：${pTxt('A')}\n方案B：${pTxt('B')}\n選擇：方案${D.pick||'未選'}，理由：${D.whys.map(i=>WHYS[i]).join('、')||'未選'}\n`+D.tests.map((x,i)=>`測試${i+1}：${x.c||'—'}／${x.s===''?'—':x.s+'秒'}／${x.r||'—'}`).join('\n')+'\n（草圖請另外截圖或拍照上傳）';try{await navigator.clipboard.writeText(txt);$('#copyS').className='fb ok';$('#copyS').textContent='已複製！'}catch(e){$('#copyS').className='fb no';$('#copyS').textContent='無法複製'}});
+
+/* ---- 自評 ---- */
+const dims=['問題界定','方案發想','測試紀錄','改良理由','團隊合作'];D.rub=D.rub||{};
+const RUBD=[['還不清楚任務要做什麼','只記得部分任務條件','能說出大部分任務條件','能說出全部任務條件和限制'],['只想出一個方案','想出方案，但理由不清楚','想出兩個方案並說出理由','想出兩個方案，並用高寬比和預算比較'],['沒有完整記錄','有記錄，但一次改很多地方','大多只改一處，也有記錄','每次只改一處，並完整記錄'],['沒有改良','改了，但說不太出理由','能說出改良的理由','能用測試數據說明為什麼這樣改'],['很少參與','需要提醒才參與','完成自己負責的工作','主動分工，也幫助隊友']];
+function renderRub(){$('#rub2').innerHTML=dims.map((d,i)=>{const v=+D.rub[i]||0;return `<div class="rb"><div class="t">${d}<span class="rs" role="group" aria-label="${d}">${[1,2,3,4].map(n=>`<button data-r="${i}" data-n="${n}" class="${n<=v?'on':''}" aria-label="${d} ${n} 顆星" aria-pressed="${n===v}">★</button>`).join('')}</span></div><p>${v?`${v} 顆星：${RUBD[i][v-1]}`:'還沒評'}</p></div>`}).join('')}
+$('#rub2').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;D.rub[b.dataset.r]=+b.dataset.n;S.save();renderRub();lv6()});
+const GAINS=['學會算高寬比','知道三角形比較穩','學會公平測試','會用數據改良設計','知道阻尼器的作用','學會和隊友合作'];D.gains=D.gains||[];
+function renderGains(){$('#gains').innerHTML=GAINS.map((t,i)=>`<button class="idea" data-i="${i}" aria-pressed="${D.gains.includes(i)}">${t}</button>`).join('')}
+$('#gains').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;D.gains=D.gains.includes(i)?D.gains.filter(x=>x!==i):[...D.gains,i];S.save();renderGains();lv6()});
+['pg','pr1','pr2','pr3','ref'].forEach(k=>{const el=document.querySelector(`[data-k=${k}]`);el.addEventListener('input',lv6);el.addEventListener('change',lv6)});
+function prText(){const l=[];if(D.pr1)l.push(`我欣賞你們的${D.pr1}。`);if(D.pr2)l.push(`我建議你們試試${D.pr2}。`);if(D.pr3)l.push(`我想問你們${D.pr3}？`);return (D.pg?`給${D.pg}：`:'')+l.join('')}
+$('#prCopy').addEventListener('click',async()=>{const t=prText();const s=$('#prS');if(!t||!(D.pr1||D.pr2||D.pr3)){s.className='fb no';s.textContent='先寫一句再複製';return}try{await navigator.clipboard.writeText(t);s.className='fb ok';s.textContent='已複製！'}catch(e){s.className='fb no';s.textContent='無法複製'}});
+/* 成果卡 */
+function myPlan(){const k=D.pick,q=k&&D.plans&&D.plans[k];return q&&planOk(q)?{k,q}:null}
+function renderRC(){const m=myPlan(),T=(D.tests||[]).filter(t=>t.s!=='').map(t=>+t.s),rows=[];
+ if(m){const q=m.q,c=cost(q);rows.push(['選定方案',`方案 ${m.k}`],['尺寸',`底寬 ${q.b}、${q.f} 層（高 ${q.f*8} 公分）`],['高寬比',(q.f*8/q.b).toFixed(1)],['補強',[q.br?'斜撐':'',q.w?'底部配重':''].filter(Boolean).join('、')||'無'],['材料',`竹籤 ${c.st} 根・NT$${c.nt}`])}else rows.push(['選定方案','還沒在第 4 關選定']);
+ rows.push(['實體測試',T.length?`${T.length} 次，最久 ${Math.max(...T)} 秒`:'還沒記錄']);
+ if(D.ex0||D.ex1)rows.push(['阻尼器實驗',`沒有 ${D.ex0||'—'} 秒／有 ${D.ex1||'—'} 秒`]);
+ if(D.boss)rows.push(['魔王戰',D.boss>=30?'擊敗魔王 🏆':`撐了 ${D.boss} 秒`]);
+ $('#rcList').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
+ const im=$('#rcImg');if(D.sketch){im.style.backgroundImage=`url(${D.sketch})`;im.textContent=''}else{im.style.backgroundImage='';im.textContent='還沒有草圖'}}
+$('#rcCopy').addEventListener('click',async()=>{const txt='【工程小隊長 成果卡】\n'+[...$('#rcList').children].reduce((a,el,i,arr)=>i%2?a:a+`${el.textContent}：${arr[i+1].textContent}\n`,'');try{await navigator.clipboard.writeText(txt);$('#rcCopy').textContent='已複製！';setTimeout(()=>$('#rcCopy').textContent='複製成果卡',1500)}catch(e){}});
+/* 魔王戰 */
+let bossAnim=null;
+function bossShow(sec,done){$('#hpBar').style.width=(sec/30*100)+'%';$('#hpT').textContent=`${Math.floor(sec)} / 30 秒`;if(done){const r=$('#bossR');if(sec>=30){r.textContent='🏆 撐滿 30 秒，擊敗魔王！';}else{r.textContent=`撐了 ${sec} 秒就倒了……回第 4 關改良方案，再來挑戰！`}}}
+$('#bossGo').addEventListener('click',()=>{const m=myPlan();if(!m){$('#bossR').textContent='先到第 4 關選定一個方案，才能迎戰。';return}if(bossAnim)return;const q=m.q,cap=(q.b/(q.f*8))*(q.br?1.8:1)*.75*(q.w?1.2:1),ratio=cap/demand[3],sec=ratio>=1?30:Math.max(2,Math.round(30*ratio*ratio));const t0=performance.now();$('#bossR').textContent=`方案 ${m.k} 出戰中……`;$('#bossGo').disabled=true;
+ const step=t=>{const e=Math.min(sec,(t-t0)/100);bossShow(e,false);if(e<sec)bossAnim=requestAnimationFrame(step);else{bossAnim=null;$('#bossGo').disabled=false;$('#bossGo').textContent='再挑戰一次';D.boss=sec;S.save();bossShow(sec,true);renderRC();lv6()}};bossAnim=requestAnimationFrame(step)});
+function lv6(){const v=[dims.every((d,i)=>+D.rub[i]>0),!!D.pg&&!!(D.pr1||D.pr2||D.pr3),D.gains.length>0||(D.ref||'').trim().length>=4,(D.boss||0)>=30];[...$('#ck6').children].forEach((li,k)=>li.classList.toggle('ok',v[k]));const n=v.slice(0,3).filter(Boolean).length;[...$('#stars6').children].forEach((s,k)=>s.classList.toggle('on',k<n));$('#fin').disabled=n<3&&!D.done.includes(5)}
+
+renderIdeas();renderSort();fair();renderLog();renderPlans();renderPick();skLoad();renderTests();lv4();renderRub();renderGains();renderRC();if(D.boss)bossShow(D.boss,true);lv6();show(D.cur||0);outs();
+}
+</script>
+</body>
+</html>
